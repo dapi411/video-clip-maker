@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>Video Clip Maker</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d30;--muted:#aab5ca;--accent:#f59e0b;--line:#2b3852}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1020,#111827);color:#f5f7fb;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:680px;margin:auto;padding:20px 16px 40px}
+h1{font-size:25px;margin:6px 0 4px}p.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+h2{font-size:17px;margin:0 0 12px}.field{margin:12px 0}
+label{display:block;font-size:14px;color:#d7deeb;margin-bottom:7px}
+input[type=file],input[type=number],input[type=text],select{width:100%;padding:12px;border:1px solid #40506e;border-radius:10px;background:#0d1527;color:#fff;font-size:16px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;gap:12px;align-items:center}.row>*{flex:1}
+small,.hint{color:var(--muted);font-size:12px;line-height:1.45}
+button{border:0;border-radius:12px;padding:13px 16px;background:var(--accent);color:#171717;font-weight:700;font-size:16px;width:100%;margin-top:8px}
+.pill{display:inline-block;background:#29354c;color:#dce5f5;padding:5px 9px;border-radius:999px;font-size:12px}
+#parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.part{display:flex;align-items:center;gap:6px;background:#0d1527;border:1px solid var(--line);padding:9px;border-radius:9px;font-size:13px}
+.part input{accent-color:var(--accent)}
+#summary{white-space:pre-line;background:#0d1527;padding:12px;border-radius:10px;font-size:14px;line-height:1.5}
+.warning{border-left:3px solid var(--accent);padding:9px 11px;background:#282315;border-radius:6px;color:#f5e6bf;font-size:13px;line-height:1.45}
+video{width:100%;border-radius:12px;background:#000;max-height:240px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Video Clip Maker</h1>
+  <p class="sub">Настройки нарезки и показа баннера · работа в браузере iPhone</p>
+
+  <section class="card">
+    <h2>1. Исходное видео</h2>
+    <div class="field"><label for="videoFile">Выбери видео</label><input id="videoFile" type="file" accept="video/*"></div>
+    <video id="preview" controls playsinline class="hidden"></video>
+    <div class="hint" id="videoInfo">После выбора покажем длительность и расчёт частей.</div>
+  </section>
+
+  <section class="card">
+    <h2>2. Нарезка</h2>
+    <div class="field"><label for="count">На сколько равных частей разделить видео?</label>
+      <input id="count" type="number" min="2" max="100" step="1" value="2">
+      <small>Для теста сейчас установлено 2. Обычно можно поставить 20 или другое число.</small>
+    </div>
+    <div class="pill" id="partLength">Длительность части: —</div>
+  </section>
+
+  <section class="card">
+    <h2>3. Баннер</h2>
+    <div class="field"><label for="bannerFile">Выбери изображение баннера</label><input id="bannerFile" type="file" accept="image/*"></div>
+    <div class="field"><label for="mode">Когда показывать баннер?</label>
+      <select id="mode">
+        <option value="start">В начале каждой выбранной части</option>
+        <option value="end">В конце каждой выбранной части</option>
+        <option value="point">В заданный момент внутри каждой выбранной части</option>
+        <option value="always">На протяжении всей выбранной части</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="field"><label for="duration">Длительность показа (сек.)</label><input id="duration" type="number" min="0.5" max="3600" step="0.5" value="3"></div>
+      <div class="field" id="pointWrap"><label for="point">Момент внутри части (сек.)</label><input id="point" type="number" min="0" step="0.5" value="5"></div>
+    </div>
+    <div class="field"><label>В каких частях показывать баннер?</label><div id="parts"></div><small>Сними галочки с тех частей, где баннер не нужен.</small></div>
+    <div class="field"><label class="row" style="justify-content:flex-start"><input id="sound" type="checkbox" checked style="width:auto;accent-color:var(--accent)"> Добавить звук баннера (если он будет загружен)</label></div>
+    <div class="hint">Положение и размер баннера добавим отдельными настройками.</div>
+  </section>
+
+  <section class="card">
+    <h2>4. План монтажа</h2>
+    <div id="summary">Выбери видео, чтобы рассчитать части.</div>
+    <button id="save">Сохранить настройки на этом iPhone</button>
+    <p class="hint" id="saved" aria-live="polite"></p>
+  </section>
+
+  <div class="warning"><b>Важно:</b> это обновлённый экран настройки и расчёта. Он пока не создаёт готовые отдельные видеофайлы и не накладывает баннер на экспорт. Экспорт, звук баннера и автоматическую нарезку нужно реализовать следующим этапом; не удаляй старую копию приложения, пока не проверим эту версию.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let videoDuration=0, videoUrl=null;
+function fmt(s){if(!Number.isFinite(s))return '—';let m=Math.floor(s/60),r=Math.floor(s%60);return `${m}:${String(r).padStart(2,'0')}`;}
+function safeCount(){let n=parseInt($('count').value,10);if(!Number.isFinite(n))n=2;n=Math.max(2,Math.min(100,n));$('count').value=n;return n;}
+function buildParts(){
+ const n=safeCount(), host=$('parts'), old=[...host.querySelectorAll('input')].map(x=>x.checked);
+ host.innerHTML='';
+ for(let i=0;i<n;i++){let lab=document.createElement('label');lab.className='part';let cb=document.createElement('input');cb.type='checkbox';cb.checked=old[i]===undefined?true:old[i];cb.value=String(i+1);cb.addEventListener('change',update);lab.append(cb,document.createTextNode('Часть '+(i+1)));host.append(lab);}
+ update();
+}
+function update(){
+ const n=safeCount(), len=videoDuration?videoDuration/n:0;
+ $('partLength').textContent=videoDuration?`Длительность части: ${fmt(len)}`:'Длительность части: —';
+ $('pointWrap').classList.toggle('hidden',$('mode').value!=='point');
+ if(!videoDuration){$('summary').textContent='Выбери видео, чтобы рассчитать части.';return;}
+ const selected=[...$('parts').querySelectorAll('input:checked')].map(x=>x.value);
+ const mode=$('mode').selectedOptions[0].textContent;
+ $('summary').textContent=`Видео: ${fmt(videoDuration)}\nКоличество частей: ${n}\nДлительность одной части: ${fmt(len)}\nБаннер: ${mode}\nПоказывать в частях: ${selected.length?selected.join(', '):'ни в одной'}\nДлительность показа: ${$('duration').value} сек.\nЗвук баннера: ${$('sound').checked?'включён':'выключен'}`;
+}
+$('videoFile').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;
+ if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(f);
+ $('preview').src=videoUrl;$('preview').classList.remove('hidden');
+ $('preview').onloadedmetadata=()=>{videoDuration=$('preview').duration;update();$('videoInfo').textContent=`${f.name} · длительность ${fmt(videoDuration)}`;};
+});
+$('count').addEventListener('change',buildParts);
+['mode','duration','point','sound'].forEach(id=>$(id).addEventListener('change',update));
+$('save').addEventListener('click',()=>{
+ const data={count:safeCount(),mode:$('mode').value,duration:$('duration').value,point:$('point').value,sound:$('sound').checked,selected:[...$('parts').querySelectorAll('input:checked')].map(x=>x.value)};
+ try{localStorage.setItem('vcm_settings',JSON.stringify(data));$('saved').textContent='Настройки сохранены в памяти Safari на этом iPhone.';}
+ catch(e){$('saved').textContent='Safari не разрешил сохранить настройки. Можно сделать скриншот плана.';}
+});
+try{const d=JSON.parse(localStorage.getItem('vcm_settings')||'null');if(d){$('count').value=d.count||2;$('mode').value=d.mode||'start';$('duration').value=d.duration||3;$('point').value=d.point||5;$('sound').checked=d.sound!==false;}}
+catch(e){}
+buildParts();
+</script>
+</body></html>
